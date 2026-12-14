@@ -1,0 +1,390 @@
+<!-- ... existing code ... -->
+                    <p class="text-xs text-slate-500">Grilă 7.300 lei brut • Tichete 40 lei/zi • Plată pe data de 10</p>
+                </div>
+            </div>
+
+            <!-- Indicator Salvare & Backup + Selector Luna -->
+            <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+                <!-- Indicator status salvare + butoane backup -->
+                <div class="flex items-center gap-1.5 bg-emerald-50/90 border border-emerald-200 px-2.5 py-1.5 rounded-xl">
+                    <span id="saveStatusDot" class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                    <span id="saveStatusText" class="text-[11px] font-semibold text-emerald-800 whitespace-nowrap">Salvat automat</span>
+                    <div class="h-3.5 w-[1px] bg-emerald-200 mx-1"></div>
+                    <button id="copyBackupLinkBtn" type="button" class="text-[11px] font-bold text-emerald-700 hover:text-emerald-950 px-1.5 py-0.5 rounded hover:bg-emerald-100 transition" title="Copiază link-ul care conține toate pontajele tale">
+                        🔗 Link
+                    </button>
+                    <button id="exportJsonBtn" type="button" class="text-[11px] font-bold text-slate-700 hover:text-slate-950 px-1.5 py-0.5 rounded hover:bg-emerald-100 transition" title="Descarcă fișier backup cu pontajele">
+                        ⬇️ Backup
+                    </button>
+                    <button id="importJsonBtn" type="button" class="text-[11px] font-bold text-slate-700 hover:text-slate-950 px-1.5 py-0.5 rounded hover:bg-emerald-100 transition" title="Încarcă un fișier backup">
+                        ⬆️ Import
+                    </button>
+                    <input type="file" id="importFileInput" accept=".json" class="hidden">
+                </div>
+
+                <!-- Selector Luna & Data Plată -->
+                <div class="flex items-center gap-2 sm:gap-3 bg-slate-100 p-1.5 rounded-xl border border-slate-200">
+                    <button id="prevMonthBtn" class="p-2 rounded-lg hover:bg-white hover:shadow-sm text-slate-700 transition" title="Luna anterioară">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
+                    </button>
+                    <div class="px-2 sm:px-4 text-center min-w-[140px] sm:min-w-[170px]">
+                        <div id="currentMonthLabel" class="font-bold text-slate-900 text-sm sm:text-base capitalize">Decembrie 2026</div>
+                        <div id="periodRangeLabel" class="text-[11px] text-slate-500 font-medium">01 Dec – 31 Dec 2026</div>
+                    </div>
+                    <button id="nextMonthBtn" class="p-2 rounded-lg hover:bg-white hover:shadow-sm text-slate-700 transition" title="Luna următoare">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+<!-- ... existing code ... -->
+                    <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-indigo-600"></span> Tură Noapte (+60%)</span>
+                    <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-purple-600"></span> Tură Mixtă</span>
+                    <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-sky-500"></span> CO (Plătit, fără bon)</span>
+                    <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span> CM (Medical)</span>
+                    <span class="flex items-center gap-1.5"><span class="px-1.5 py-0.2 rounded bg-rose-100 text-rose-700 font-bold">SL</span> Sărbătoare Legală (+100%)</span>
+                </div>
+<!-- ... existing code ... -->
+                        <button type="button" data-shift="co" class="shift-preset-btn p-3 rounded-xl border-2 text-left transition flex items-center gap-2.5">
+                            <span class="text-lg">🏖️</span>
+                            <div>
+                                <div class="font-bold text-sm text-slate-900">Concediu (CO)</div>
+                                <div class="text-[11px] text-slate-500">8h plătite • Fără bon</div>
+                            </div>
+                        </button>
+
+                        <button type="button" data-shift="cm" class="shift-preset-btn p-3 rounded-xl border-2 text-left transition flex items-center gap-2.5">
+                            <span class="text-lg">🏥</span>
+                            <div>
+                                <div class="font-bold text-sm text-slate-900">Medical (CM)</div>
+                                <div class="text-[11px] text-slate-500">0h lucrate • Fără bon</div>
+                            </div>
+                        </button>
+                    </div>
+                </div>
+<!-- ... existing code ... -->
+        // Date salvate in sistem hibrid (URL Hash + localStorage + sessionStorage)
+        const STORAGE_KEY = 'mega_image_pontaj_v2';
+        let appData = loadAppData();
+
+        /**
+         * Codificare / Decodificare compacta UTF-8 -> Base64 pentru URL Hash
+         */
+        function encodeStateToBase64(obj) {
+            try {
+                // Comprimam cheile pentru un URL cat mai scurt si curat
+                const compact = {
+                    e: {},
+                    n: obj.customNorms || {}
+                };
+                if (obj.entries) {
+                    Object.keys(obj.entries).forEach(k => {
+                        const item = obj.entries[k];
+                        compact.e[k] = [
+                            item.type,
+                            item.totalHours,
+                            item.nightHours,
+                            item.isHoliday ? 1 : 0
+                        ];
+                    });
+                }
+                const jsonStr = JSON.stringify(compact);
+                const bytes = new TextEncoder().encode(jsonStr);
+                let binStr = '';
+                bytes.forEach(b => binStr += String.fromCharCode(b));
+                return btoa(binStr).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+            } catch (err) {
+                console.warn('Eroare codificare stare:', err);
+                return '';
+            }
+        }
+
+        function decodeStateFromBase64(b64) {
+            try {
+                let normB64 = b64.replace(/-/g, '+').replace(/_/g, '/');
+                while (normB64.length % 4) normB64 += '=';
+                const binStr = atob(normB64);
+                const bytes = new Uint8Array(binStr.length);
+                for (let i = 0; i < binStr.length; i++) {
+                    bytes[i] = binStr.charCodeAt(i);
+                }
+                const jsonStr = new TextDecoder().decode(bytes);
+                const parsed = JSON.parse(jsonStr);
+
+                // Suport atat format compact cat si format complet
+                if (parsed && parsed.e) {
+                    const restored = { entries: {}, customNorms: parsed.n || {} };
+                    Object.keys(parsed.e).forEach(k => {
+                        const arr = parsed.e[k];
+                        restored.entries[k] = {
+                            type: arr[0],
+                            totalHours: Number(arr[1]) || 0,
+                            nightHours: Number(arr[2]) || 0,
+                            isHoliday: Boolean(arr[3])
+                        };
+                    });
+                    return restored;
+                }
+                if (parsed && parsed.entries) return parsed;
+            } catch (err) {
+                console.warn('Eroare decodificare stare din URL:', err);
+            }
+            return null;
+        }
+
+        function loadAppData() {
+            let fromHash = null;
+            let fromLocal = null;
+            let fromSession = null;
+
+            // 1. Citim din URL Hash (#data=...) — supravietuieste si in iframe sandboxed daca link-ul e salvat/reincarcat
+            try {
+                const hash = window.location.hash || '';
+                const match = hash.match(/data=([A-Za-z0-9\-_]+)/);
+                if (match && match[1]) {
+                    fromHash = decodeStateFromBase64(match[1]);
+                }
+            } catch (e) {}
+
+            // 2. Citim din localStorage
+            try {
+                const rawLocal = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('mega_image_pontaj_v1');
+                if (rawLocal) fromLocal = JSON.parse(rawLocal);
+            } catch (e) {}
+
+            // 3. Citim din sessionStorage
+            try {
+                const rawSession = sessionStorage.getItem(STORAGE_KEY);
+                if (rawSession) fromSession = JSON.parse(rawSession);
+            } catch (e) {}
+
+            // Alegem sursa care are cele mai multe inregistrari (prioritizand URL-ul daca a fost deschis cu un link salvat)
+            const candidates = [fromHash, fromLocal, fromSession].filter(c => c && typeof c === 'object');
+            if (candidates.length > 0) {
+                candidates.sort((a, b) => {
+                    const countA = Object.keys(a.entries || {}).length;
+                    const countB = Object.keys(b.entries || {}).length;
+                    return countB - countA;
+                });
+                const best = candidates[0];
+                return {
+                    entries: best.entries || {},
+                    customNorms: best.customNorms || {}
+                };
+            }
+
+            return {
+                entries: {},
+                customNorms: {}
+            };
+        }
+
+        function saveAppData() {
+            const serialized = JSON.stringify(appData);
+            let savedLocal = false;
+            let savedUrl = false;
+
+            // 1. Salvare in localStorage
+            try {
+                localStorage.setItem(STORAGE_KEY, serialized);
+                savedLocal = true;
+            } catch (e) {}
+
+            // 2. Salvare in sessionStorage
+            try {
+                sessionStorage.setItem(STORAGE_KEY, serialized);
+            } catch (e) {}
+
+            // 3. Sincronizare automata in URL Hash (garanteaza persistenta la refresh / bookmark chiar si cand localStorage e blocat de host)
+            try {
+                const encoded = encodeStateToBase64(appData);
+                if (encoded) {
+                    const newHash = '#data=' + encoded;
+                    if (window.history && window.history.replaceState) {
+                        window.history.replaceState(null, '', newHash);
+                    } else {
+                        window.location.hash = newHash;
+                    }
+                    savedUrl = true;
+                }
+            } catch (e) {}
+
+            // Actualizare indicator vizual din antet
+            const statusText = document.getElementById('saveStatusText');
+            const statusDot = document.getElementById('saveStatusDot');
+            if (statusText && statusDot) {
+                if (savedLocal && savedUrl) {
+                    statusText.textContent = 'Salvat local + în link';
+                } else if (savedUrl) {
+                    statusText.textContent = 'Salvat în link (URL)';
+                } else if (savedLocal) {
+                    statusText.textContent = 'Salvat local';
+                } else {
+                    statusText.textContent = 'Folosește Backup ⬇️';
+                }
+                statusDot.classList.remove('animate-pulse');
+                void statusDot.offsetWidth;
+                statusDot.classList.add('animate-pulse');
+            }
+        }
+<!-- ... existing code ... -->
+                    else if (savedEntry.type === 'mixed') bgClass = 'bg-purple-50/95 border-purple-300 hover:border-purple-500';
+                    else if (savedEntry.type === 'co') bgClass = 'bg-sky-50/95 border-sky-300 hover:border-sky-500';
+                    else if (savedEntry.type === 'cm') bgClass = 'bg-amber-50/95 border-amber-300 hover:border-amber-500';
+                } else if (isWeekend) {
+<!-- ... existing code ... -->
+                    } else if (savedEntry.type === 'co') {
+                        shiftContentHtml = `
+                            <div class="w-full">
+                                <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-sky-600 text-white text-[10px] sm:text-[11px] font-bold">
+                                    🏖️ CO (${savedEntry.totalHours}h)
+                                </span>
+                                <div class="text-[10px] text-sky-800 font-medium mt-0.5">Fără bon</div>
+                            </div>
+                        `;
+                    } else if (savedEntry.type === 'cm') {
+                        shiftContentHtml = `
+                            <div class="w-full">
+                                <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-amber-600 text-white text-[10px] sm:text-[11px] font-bold">
+                                    🏥 Medical (CM)
+                                </span>
+                                <div class="text-[10px] text-amber-800 font-medium mt-0.5">Fără bon</div>
+                            </div>
+                        `;
+                    }
+                }
+<!-- ... existing code ... -->
+                if (entry.type === 'co') {
+                    // Concediu de odihna: platit la salariul de baza, fara sporuri si fara tichet de masa
+                    totalPaidHours += hrs;
+                } else if (entry.type === 'cm') {
+                    // Concediu medical: nu adauga ore lucrate sau tichete de masa in grila standard
+                    continue;
+                } else if (hrs > 0) {
+                    totalPaidHours += hrs;
+                    actuallyWorkedDays += 1;
+<!-- ... existing code ... -->
+            } else if (shiftType === 'co') {
+                hoursBox.classList.remove('opacity-50', 'pointer-events-none');
+                if (updateInputs) {
+                    totalInput.value = 8;
+                    nightInput.value = 0;
+                }
+            } else if (shiftType === 'cm') {
+                hoursBox.classList.add('opacity-50', 'pointer-events-none');
+                if (updateInputs) {
+                    totalInput.value = 0;
+                    nightInput.value = 0;
+                }
+            }
+        }
+
+        function saveDayModal() {
+            if (!selectedDateKey) return;
+
+            let totalHours = parseFloat(document.getElementById('modalTotalHours').value) || 0;
+            let nightHours = parseFloat(document.getElementById('modalNightHours').value) || 0;
+            const isHoliday = document.getElementById('modalHolidayCheck').checked;
+
+            if (currentModalShiftType === 'off' || (currentModalShiftType !== 'cm' && totalHours <= 0)) {
+                delete appData.entries[selectedDateKey];
+            } else if (currentModalShiftType === 'cm') {
+                appData.entries[selectedDateKey] = {
+                    type: 'cm',
+                    totalHours: 0,
+                    nightHours: 0,
+                    isHoliday: false
+                };
+            } else {
+                // Orele de noapte nu pot depasi totalul orelor lucrate
+                if (nightHours > totalHours) nightHours = totalHours;
+                if (currentModalShiftType === 'co') nightHours = 0;
+
+                appData.entries[selectedDateKey] = {
+                    type: currentModalShiftType,
+                    totalHours: totalHours,
+                    nightHours: nightHours,
+                    isHoliday: isHoliday
+                };
+            }
+
+            saveAppData();
+            closeDayModal();
+            renderAll();
+            showToast('Pontaj salvat automat!');
+        }
+<!-- ... existing code ... -->
+        document.getElementById('fillWeekdaysDayBtn').addEventListener('click', () => autoFillWeekdays('day'));
+        document.getElementById('fillWeekdaysNightBtn').addEventListener('click', () => autoFillWeekdays('night'));
+        document.getElementById('clearMonthBtn').addEventListener('click', clearCurrentMonth);
+        document.getElementById('copySummaryBtn').addEventListener('click', copySalarySummary);
+
+        // Copiere Link cu toate datele salvate in URL
+        document.getElementById('copyBackupLinkBtn').addEventListener('click', () => {
+            saveAppData();
+            const currentUrl = window.location.href;
+            const tempInput = document.createElement('textarea');
+            tempInput.value = currentUrl;
+            document.body.appendChild(tempInput);
+            tempInput.select();
+            document.execCommand('copy');
+            document.body.removeChild(tempInput);
+            showToast('Link-ul cu toate pontajele a fost copiat! Salvează-l la Favorite.');
+        });
+
+        // Export fisier JSON Backup
+        document.getElementById('exportJsonBtn').addEventListener('click', () => {
+            const dataStr = JSON.stringify(appData, null, 2);
+            const blob = new Blob([dataStr], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `pontaj-mega-image-${currentYear}-${String(currentMonth + 1).padStart(2, '0')}.json`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast('Fișierul de backup a fost descărcat!');
+        });
+
+        // Import fisier JSON Backup
+        document.getElementById('importJsonBtn').addEventListener('click', () => {
+            document.getElementById('importFileInput').click();
+        });
+
+        document.getElementById('importFileInput').addEventListener('change', (e) => {
+            const file = e.target.files && e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (ev) => {
+                try {
+                    const imported = JSON.parse(ev.target.result);
+                    if (imported && typeof imported === 'object' && imported.entries) {
+                        appData = {
+                            entries: imported.entries || {},
+                            customNorms: imported.customNorms || {}
+                        };
+                        saveAppData();
+                        renderAll();
+                        showToast('Datele au fost restaurate cu succes!');
+                    } else {
+                        showToast('Fișier invalid!');
+                    }
+                } catch (err) {
+                    showToast('Eroare la citirea fișierului.');
+                }
+                e.target.value = '';
+            };
+            reader.readAsText(file);
+        });
+
+        // Modificare manuala norma luna
+        document.getElementById('customNormInput').addEventListener('change', (e) => {
+<!-- ... existing code ... -->
+        // Initializare aplicatie la incarcare + sincronizare stare
+        saveAppData();
+        renderAll();
+    </script>
+</body>
+</html>
